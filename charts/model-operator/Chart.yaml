@@ -1,0 +1,15 @@
+apiVersion: v2
+name: model-operator
+description: >-
+  A Kubernetes operator that manages AI model deployments at the edge.
+  Installs the ModelDeployment CRD and a controller that reconciles each
+  ModelDeployment into a serving Deployment and Service.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - operator
+  - crd
+  - edge
+  - k3s
+  - ai

@@ -1,0 +1,25 @@
+image:
+  repository: model-operator
+  tag: 0.1.0
+  # k3s at the edge often uses images preloaded into containerd rather than
+  # pulled from a registry, so default to not re-pulling.
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+# Run with multiple replicas safely by electing a single active controller.
+leaderElection:
+  enabled: false
+
+# Keep the operator itself lightweight — it may share a small edge node
+# with the workloads it manages.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+serviceAccount:
+  name: model-operator
