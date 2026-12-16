@@ -76,22 +76,56 @@ func (r *ModelDeploymentReconciler) reconcileDeployment(ctx context.Context, md 
 		deploy.Spec.Replicas = md.Spec.Replicas
 		deploy.Spec.Selector = &metav1.LabelSelector{MatchLabels: labels}
 		deploy.Spec.Template.ObjectMeta.Labels = labels
-		deploy.Spec.Template.Spec.Containers = []corev1.Container{{
+		deploy.Spec.Template.ObjectMeta.Annotations = podAnnotations(md)
+
+		env := append([]corev1.EnvVar{{
+			Name:  "MODEL_NAME",
+			Value: md.Spec.ModelName,
+		}}, md.Spec.Env...)
+
+		container := corev1.Container{
 			Name:  "model-server",
 			Image: md.Spec.Image,
+			Args:  md.Spec.Args,
 			Ports: []corev1.ContainerPort{{
 				Name:          "http",
 				ContainerPort: md.Spec.Port,
 			}},
-			Env: []corev1.EnvVar{{
-				Name:  "MODEL_NAME",
-				Value: md.Spec.ModelName,
-			}},
-			Resources: md.Spec.Resources,
-		}}
+			Env:            env,
+			Resources:      md.Spec.Resources,
+			ReadinessProbe: md.Spec.ReadinessProbe,
+		}
+
+		var volumes []corev1.Volume
+		if md.Spec.SharedMemorySize != nil {
+			volumes = append(volumes, corev1.Volume{
+				Name: "dshm",
+				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{
+					Medium:    corev1.StorageMediumMemory,
+					SizeLimit: md.Spec.SharedMemorySize,
+				}},
+			})
+			container.VolumeMounts = []corev1.VolumeMount{{Name: "dshm", MountPath: "/dev/shm"}}
+		}
+
+		deploy.Spec.Template.Spec.Containers = []corev1.Container{container}
+		deploy.Spec.Template.Spec.Volumes = volumes
 		return controllerutil.SetControllerReference(md, deploy, r.Scheme)
 	})
 	return deploy, err
+}
+
+// podAnnotations returns Prometheus scrape annotations when the model
+// server exposes metrics, or nil.
+func podAnnotations(md *mlv1alpha1.ModelDeployment) map[string]string {
+	if md.Spec.MetricsPath == "" {
+		return nil
+	}
+	return map[string]string{
+		"prometheus.io/scrape": "true",
+		"prometheus.io/port":   fmt.Sprintf("%d", md.Spec.Port),
+		"prometheus.io/path":   md.Spec.MetricsPath,
+	}
 }
 
 func (r *ModelDeploymentReconciler) reconcileService(ctx context.Context, md *mlv1alpha1.ModelDeployment) error {
@@ -118,6 +152,10 @@ func (r *ModelDeploymentReconciler) updateStatus(ctx context.Context, md *mlv1al
 	available := deploy.Status.AvailableReplicas
 
 	md.Status.AvailableReplicas = available
+	md.Status.MetricsEndpoint = ""
+	if md.Spec.MetricsPath != "" {
+		md.Status.MetricsEndpoint = fmt.Sprintf("http://%s.%s.svc:80%s", md.Name, md.Namespace, md.Spec.MetricsPath)
+	}
 	switch {
 	case available == 0 && desired > 0:
 		md.Status.Phase = "Pending"

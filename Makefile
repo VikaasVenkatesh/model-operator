@@ -1,4 +1,4 @@
-IMG ?= model-operator:0.1.0
+IMG ?= model-operator:0.2.0
 MODEL_IMG ?= toy-model-server:0.1.0
 CONTROLLER_GEN = go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0
 

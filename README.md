@@ -67,6 +67,16 @@ NAME                 MODEL                DESIRED   AVAILABLE   PHASE       AGE
 sentiment-analyzer   sentiment-analyzer   2         2           Available   1m
 ```
 
+### Serving a real model: vLLM
+
+The spec also carries what production inference servers need: container
+`args` and `env`, a `readinessProbe` (weights take minutes to load), a
+memory-backed `/dev/shm` via `sharedMemorySize`, and `metricsPath`, which adds
+Prometheus scrape annotations and reports `status.metricsEndpoint`.
+[`examples/vllm-qwen-cpu.yaml`](examples/vllm-qwen-cpu.yaml) runs vLLM's
+OpenAI-compatible server on CPU; see [`docs/vllm.md`](docs/vllm.md) for a
+walkthrough on a local k3s/k3d cluster.
+
 ## Running it locally
 
 Prerequisites: Docker, a k3s cluster, Helm, kubectl. On macOS the easiest
@@ -124,5 +134,6 @@ internal/controller/   reconciler
 cmd/                   manager entrypoint
 charts/model-operator/ Helm chart (CRD in crds/, RBAC + operator Deployment in templates/)
 hack/model-server/     toy Python "inference" server used by the demo
-examples/              sample ModelDeployment
+examples/              sample ModelDeployments (toy server, vLLM on CPU)
+docs/                  guides (vLLM)
 ```

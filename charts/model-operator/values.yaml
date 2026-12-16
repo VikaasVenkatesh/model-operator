@@ -1,6 +1,6 @@
 image:
   repository: model-operator
-  tag: 0.1.0
+  tag: 0.2.0
   # k3s at the edge often uses images preloaded into containerd rather than
   # pulled from a registry, so default to not re-pulling.
   pullPolicy: IfNotPresent
