@@ -1,0 +1,43 @@
+# vLLM OpenAI-compatible server on CPU, managed by model-operator.
+#
+#   kubectl apply -f examples/vllm-qwen-cpu.yaml
+#   kubectl get mdep qwen-cpu -w          # Available once /health answers
+#
+# The image is multi-arch (arm64 + amd64). Weights are downloaded from the
+# Hugging Face Hub at startup, so the first start takes a few minutes.
+apiVersion: ml.example.com/v1alpha1
+kind: ModelDeployment
+metadata:
+  name: qwen-cpu
+spec:
+  modelName: qwen2.5-0.5b-instruct
+  image: vllm/vllm-openai-cpu:v0.35.0
+  replicas: 1
+  port: 8000
+  # Arguments to `vllm serve` (the image entrypoint).
+  args:
+    - Qwen/Qwen2.5-0.5B-Instruct
+    - --served-model-name=qwen2.5-0.5b-instruct
+    - --max-model-len=2048
+    - --max-num-seqs=32
+    - --disable-access-log-for-endpoints=/health,/metrics
+  env:
+    - name: VLLM_CPU_KVCACHE_SPACE   # KV cache size in GiB on the CPU backend
+      value: "2"
+  # PyTorch worker processes need more than the 64Mi /dev/shm default.
+  sharedMemorySize: 2Gi
+  # Gate Available on the engine being loaded, not just the process starting.
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 8000
+    periodSeconds: 5
+    failureThreshold: 3
+  # Adds prometheus.io/* scrape annotations and status.metricsEndpoint.
+  metricsPath: /metrics
+  resources:
+    requests:
+      cpu: "2"
+      memory: 5Gi
+    limits:
+      memory: 8Gi
